@@ -138,3 +138,4 @@ Read `connector/README.md` for configuration, token storage, scheduling, initial
 - Local visual screenshots at 360/390/768/1280/1440 and product-owner visual acceptance are pending.
 - The later phases' completion reports must be read with these blockers recorded; do not treat the app as production-ready until the release checklist in `QUALITY_AND_ACCEPTANCE.md` passes.
 # tradskuy
+# tradskuy
