@@ -1,0 +1,8 @@
+# Windows connector runtime dependencies.
+# MetaTrader5 wheels are Windows-only; install this file on the Windows machine
+# that runs the already-installed MT5 terminal.
+#
+#   py -3.11 -m pip install -r requirements.txt
+#
+MetaTrader5>=5.0.45
+# Standard library only for HTTP, config, state, and tests.

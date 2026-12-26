@@ -1,0 +1,16 @@
+{
+  "api_base_url": "https://your-tradskuy.vercel.app",
+  "account_external_key": "replace-with-account-profile-uuid",
+  "token_file": "C:/Users/you/AppData/Local/Tradskuy/connector.token",
+  "terminal_path": "C:/Program Files/MetaTrader 5/terminal64.exe",
+  "lookback_days": 30,
+  "overlap_seconds": 120,
+  "page_window_seconds": 86400,
+  "max_deals_per_batch": 1500,
+  "max_orders_per_batch": 400,
+  "request_timeout_seconds": 30,
+  "state_dir": "./state",
+  "batch_retries": 4,
+  "retry_base_seconds": 1.5,
+  "request_pause_seconds": 0.25
+}
