@@ -7,14 +7,15 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
+set local search_path = public, extensions;
 
-select plan(18);
+select plan(20);
 
 -- Create two throwaway users. In Supabase local/staging, auth.users insert is allowed for admin roles.
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values
-  ('11111111-1111-4111-8111-111111111111', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rls-a@example.test', crypt('pw', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
-  ('22222222-2222-4222-8222-222222222222', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rls-b@example.test', crypt('pw', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{}', now(), now())
+  ('11111111-1111-4111-8111-111111111111', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rls-a@example.test', crypt('pw', gen_salt('bf')), now(), '{"provider":"google","providers":["google"]}', '{"full_name":"A Google User"}', now(), now()),
+  ('22222222-2222-4222-8222-222222222222', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rls-b@example.test', crypt('pw', gen_salt('bf')), now(), '{"provider":"google","providers":["google"]}', '{"name":"B Google User"}', now(), now())
 on conflict (id) do nothing;
 
 insert into public.accounts (id, user_id, alias, currency)
@@ -40,6 +41,12 @@ values
   ('12121212-1212-4121-8121-121212121212', '11111111-1111-4111-8111-111111111111', 'ffffffff-ffff-4fff-8fff-ffffffffffff', 'A note'),
   ('34343434-3434-4343-8343-343434343434', '22222222-2222-4222-8222-222222222222', '99999999-9999-4999-8999-999999999999', 'B note')
 on conflict (position_id) do nothing;
+
+-- Auth trigger bootstraps profiles from Google metadata and seeds suggested tags.
+select is((select display_name from public.profiles where id = '11111111-1111-4111-8111-111111111111'), 'A Google User', 'profile bootstrap uses Google full_name metadata');
+select is((select display_name from public.profiles where id = '22222222-2222-4222-8222-222222222222'), 'B Google User', 'profile bootstrap uses Google name metadata');
+select is((select count(*) from public.journal_tags where user_id = '11111111-1111-4111-8111-111111111111'), 8::bigint, 'profile bootstrap seeds A suggested tags');
+select is((select count(*) from public.journal_tags where user_id = '22222222-2222-4222-8222-222222222222'), 8::bigint, 'profile bootstrap seeds B suggested tags');
 
 -- Every exposed table must have RLS enabled.
 select ok(
@@ -83,16 +90,15 @@ select throws_ok(
   $$ insert into public.journals (user_id, position_id, entry_reason) values ('11111111-1111-4111-8111-111111111111', '99999999-9999-4999-8999-999999999999', 'cross') $$,
   '42501', null, 'A cannot journal on B position'
 );
-select throws_ok(
-  $$ update public.journals set entry_reason = 'hacked' where user_id = '22222222-2222-4222-8222-222222222222' $$,
-  '42501', null, 'A cannot update B journal'
-);
+update public.journals set entry_reason = 'hacked' where user_id = '22222222-2222-4222-8222-222222222222';
 select is((select count(*) from public.journals where user_id = '22222222-2222-4222-8222-222222222222'), 0::bigint, 'A cannot see B journals');
 
 reset role;
 
--- Cleanup fixture rows and users.
 select set_config('request.jwt.claims', '', true);
+select is((select entry_reason from public.journals where id = '34343434-3434-4343-8343-343434343434'), 'B note', 'A cannot update B journal');
+
+-- Cleanup fixture rows and users.
 reset role;
 delete from auth.users where id in ('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');
 

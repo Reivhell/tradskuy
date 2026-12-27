@@ -540,7 +540,7 @@ function SyncSection() {
 
           <div className="seam" />
 
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
             <div>
               <h3 className="text-xl">Queue backfill</h3>
               <p className="tiny muted mt-1">
@@ -549,7 +549,7 @@ function SyncSection() {
               </p>
               {error ? <div className="mt-3"><Alert tone="error">{error}</Alert></div> : null}
               {message ? <div className="mt-3"><Alert tone="success">{message}</Alert></div> : null}
-              <form className="mt-3 flex flex-col gap-3" onSubmit={requestBackfill}>
+              <form className="mt-3 flex flex-col gap-3" onSubmit={requestBackfill} noValidate>
                 <div>
                   <label className="field-label" htmlFor="backfill-account">Account</label>
                   <select id="backfill-account" className="select" value={accountId} onChange={(event) => setAccountId(event.target.value)}>

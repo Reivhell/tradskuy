@@ -247,7 +247,7 @@ export function ResetPasswordPage() {
     event.preventDefault()
     setError(null)
     if (password.length < 8) {
-      setError('Use at least 8 characters.')
+      setError('Password must be at least 8 characters.')
       return
     }
     if (password !== confirm) {
@@ -294,7 +294,7 @@ export function ResetPasswordPage() {
             </button>
           </div>
         ) : (
-          <form className="mt-5 flex flex-col gap-4" onSubmit={handleSubmit}>
+          <form className="mt-5 flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
             {error ? (
               <div className="alert alert-error" role="alert">
                 {error}

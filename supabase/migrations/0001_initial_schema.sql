@@ -5,6 +5,7 @@ create extension if not exists pgcrypto;
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.updated_at = now();
@@ -552,3 +553,9 @@ create policy connector_tokens_owner_select on public.connector_tokens for selec
 create policy ai_reports_owner_all on public.ai_reports for all to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
+
+-- Internal trigger/helper functions must not be callable through the Data API.
+revoke execute on function public.set_updated_at() from public, anon, authenticated;
+revoke execute on function public.enforce_journal_link_ownership() from public, anon, authenticated;
+revoke execute on function public.seed_default_tags(uuid) from public, anon, authenticated;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;

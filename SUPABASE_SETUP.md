@@ -2,7 +2,7 @@
 
 Login Google memakai **Supabase Auth** sebagai OAuth broker. Google Cloud hanya menyimpan OAuth Client ID/Secret; akun, sesi, profil, dan seluruh data trading tersimpan di Supabase.
 
-> Catatan status: kode login Google dan skema database sudah tersedia di repo ini, tetapi setup live Supabase/Google Cloud belum dijalankan dari environment pengembangan karena tidak ada akses/kredensial proyek. Ikuti langkah di bawah untuk membuat proyek live pertama kali.
+> Catatan status (27 Desember 2026): seluruh migration database sudah diterapkan ke proyek Supabase live lewat Supabase MCP, dan tes RLS pgTAP (20 assertion) lulus. Konfigurasi provider Google, URL redirect, env Vercel, dan penonaktifan signup publik masih perlu diselesaikan manual di dashboard masing-masing.
 
 ## 1. Buat proyek Supabase
 
@@ -14,25 +14,26 @@ Login Google memakai **Supabase Auth** sebagai OAuth broker. Google Cloud hanya 
    - **Publishable key**: `sb_publishable_...` (aman untuk browser)
    - **Secret key**: `sb_secret_...` (**hanya untuk server**, jangan pernah diberi prefix `VITE_`)
 
-## 2. Import skema database (satu file)
+## 2. Jalankan migration database (berurutan)
 
-File siap import: [`supabase/migrations/0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql).
+Proyek yang terhubung lewat Supabase MCP sudah dimigrasikan; untuk proyek baru, jalankan ketiga file berikut berurutan:
 
-1. Buka **SQL Editor → New query**.
-2. Salin seluruh isi file tersebut, tempel, lalu **Run**.
-3. File ini membuat:
-   - tabel `profiles`, `accounts`, `account_snapshots`, `orders`, `deals`, `positions`, `position_deals`, `journals`, `journal_tags`, `journal_tag_links`, `sync_runs`, `sync_batches`, `sync_cursors`, `sync_requests`, `connector_tokens`, `account_events`, `ai_reports`;
-   - trigger `handle_new_user` pada `auth.users` yang otomatis membuat baris `profiles` dan tag default saat user pertama kali login (termasuk login Google);
-   - Row Level Security (RLS) dan policy kepemilikan untuk setiap tabel;
-   - proteksi kolom sensitif `accounts.source_login` dan `connector_tokens.token_hash` dari role browser.
+1. [`supabase/migrations/0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql): tabel, RLS/policy awal, trigger `handle_new_user` (profil + 8 tag default dari login Google/email), dan proteksi kolom sensitif.
+2. [`supabase/migrations/0002_harden_browser_grants.sql`](supabase/migrations/0002_harden_browser_grants.sql): mencabut grant default Supabase yang terlalu luas dan memberi grant minimal ke role `authenticated`; mengunci fungsi internal `rls_auto_enable` dari RPC.
+3. [`supabase/migrations/0003_optimize_rls_and_fk_indexes.sql`](supabase/migrations/0003_optimize_rls_and_fk_indexes.sql): membungkus `auth.uid()` dengan initplan `(select ...)` di semua policy dan menambah index foreign key.
+
+Cara termudah: buka **SQL Editor → New query**, salin tempel isi tiap file sesuai urutan, lalu **Run**.
 
 Alternatif lewat CLI `psql` (koneksi session pooler dari menu **Connect** Supabase):
 
 ```bash
-psql "<connection-string-supabase>" -f supabase/migrations/0001_initial_schema.sql
+psql "<connection-string-supabase>" \
+  -f supabase/migrations/0001_initial_schema.sql \
+  -f supabase/migrations/0002_harden_browser_grants.sql \
+  -f supabase/migrations/0003_optimize_rls_and_fk_indexes.sql
 ```
 
-Opsional: jalankan [`supabase/tests/rls_test.sql`](supabase/tests/rls_test.sql) di SQL Editor atau dengan `psql` untuk memverifikasi isolasi data antar-user. Tes ini memakai user sementara dan tidak mengisi data trade palsu. Belum dieksekusi di environment lokal ini karena tidak ada server Postgres/pgTAP.
+Verifikasi: jalankan [`supabase/tests/rls_test.sql`](supabase/tests/rls_test.sql) di SQL Editor atau dengan `psql`. Tes pgTAP ini (20 assertion) memakai user sementara dalam transaksi lalu rollback, tidak mengisi data trade palsu. Suite ini sudah lulus terhadap proyek Supabase live; ulangi setelah mengubah schema atau policy.
 
 ## 3. Buat OAuth Client di Google Cloud
 
@@ -144,18 +145,18 @@ Jika login Supabase berhasil tetapi Dashboard error, periksa `VITE_API_BASE_URL`
 
 ### Troubleshooting singkat
 
-| Gejala | Penyebab umum |
-|---|---|
-| `redirect_uri_mismatch` dari Google | Authorized redirect URI bukan `https://<project-ref>.supabase.co/auth/v1/callback` atau ada typo/slash |
-| `Unsupported provider` | Provider Google belum di-enable atau Client ID/Secret salah |
-| Kembali ke halaman login tanpa sesi | Origin belum ada di Supabase Redirect URLs / Site URL salah |
-| Login sukses tapi Dashboard gagal memuat | API belum deploy, env server belum diisi, atau `VITE_API_BASE_URL` salah |
-| `Database error saving new user` | Skema SQL belum diimport atau trigger `handle_new_user` gagal |
+| Gejala                                   | Penyebab umum                                                                                          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `redirect_uri_mismatch` dari Google      | Authorized redirect URI bukan `https://<project-ref>.supabase.co/auth/v1/callback` atau ada typo/slash |
+| `Unsupported provider`                   | Provider Google belum di-enable atau Client ID/Secret salah                                            |
+| Kembali ke halaman login tanpa sesi      | Origin belum ada di Supabase Redirect URLs / Site URL salah                                            |
+| Login sukses tapi Dashboard gagal memuat | API belum deploy, env server belum diisi, atau `VITE_API_BASE_URL` salah                               |
+| `Database error saving new user`         | Skema SQL belum diimport atau trigger `handle_new_user` gagal                                          |
 
 ## 7. Import / export dan backup
 
 - **Export data aplikasi**: Settings → Export menghasilkan JSON berisi akun, posisi, execution, journal, sync runs, dan AI reports milik user.
-- **Import skema**: satu file `supabase/migrations/0001_initial_schema.sql` (SQL Editor atau `psql`).
+- **Import skema**: jalankan `supabase/migrations/*.sql` sesuai urutan (SQL Editor atau `psql`).
 - **Backup penuh database** (butuh `pg_dump` yang kompatibel dengan versi PostgreSQL Supabase; gunakan connection string session pooler dari menu **Connect**):
 
 ```bash

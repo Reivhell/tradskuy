@@ -87,11 +87,11 @@ Use `bun run test` (not `bun test`, which starts Bun's built-in test runner). De
 Full step-by-step guide, including Google Cloud OAuth, Supabase redirect URLs, ready-to-import SQL, and backup/restore commands: [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
 
 1. Create the Supabase project.
-2. Import [`supabase/migrations/0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql) in the SQL Editor (or with `psql`). This creates all tables, RLS policies, and the `handle_new_user` trigger that bootstraps a profile and default tags for OAuth or email users.
+2. Apply all files in [`supabase/migrations/`](supabase/migrations) in order (`0001_initial_schema.sql`, `0002_harden_browser_grants.sql`, `0003_optimize_rls_and_fk_indexes.sql`) via the SQL Editor or `psql`. They create all tables, RLS policies, the `handle_new_user` trigger that bootstraps a profile and default tags for OAuth or email users, least-privilege browser grants, and optimized policy/index definitions.
 3. Enable **Authentication → Providers → Google** with a Google Cloud OAuth Web Client. Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`.
 4. Add `http://localhost:5173/**` and your production origin to Supabase **URL Configuration → Redirect URLs**, and set the Site URL to your production app URL.
 5. Sign in once with the owner Google account, then disable new user signups (or restrict them with an Auth Hook) for this private MVP.
-6. Run `supabase/tests/rls_test.sql` with pgTAP before releasing. The test requires a Postgres server with pgTAP; it was authored but not executed in the local environment.
+6. Run `supabase/tests/rls_test.sql` with pgTAP after schema changes. The 20-assertion suite passed against the linked Supabase project on 2026-12-27; it uses throwaway users inside a rolled-back transaction.
 7. Configure backups/exports per the Supabase plan. The app also exposes a JSON export in Settings.
 
 ## Deploy to Vercel

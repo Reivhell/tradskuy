@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../../src/lib/auth'
-import { AuthPage } from '../../src/pages/AuthPage'
+import { AuthPage, ResetPasswordPage } from '../../src/pages/AuthPage'
 
 const supabaseMocks = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -92,5 +92,47 @@ describe('Google OAuth sign-in', () => {
     renderAuthPage()
 
     expect(screen.getByRole('alert')).toHaveTextContent('User cancelled')
+  })
+})
+
+describe('Password reset validation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    supabaseMocks.getSession.mockResolvedValue({
+      data: { session: { user: { id: 'owner-id', email: 'owner@tradskuy.local' } } },
+    })
+    supabaseMocks.onAuthStateChange.mockReturnValue({
+      data: { subscription: { unsubscribe: supabaseMocks.unsubscribe } },
+    })
+    supabaseMocks.updateUser.mockResolvedValue({ error: null })
+  })
+
+  it('validates password length and confirmation before calling Supabase', async () => {
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <ResetPasswordPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+
+    const newPassword = await screen.findByLabelText('New password')
+    const confirmPassword = screen.getByLabelText('Confirm new password')
+
+    fireEvent.change(newPassword, { target: { value: 'short' } })
+    fireEvent.change(confirmPassword, { target: { value: 'short' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Update password' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Password must be at least 8 characters.')
+    expect(supabaseMocks.updateUser).not.toHaveBeenCalled()
+
+    fireEvent.change(newPassword, { target: { value: 'newpassword123' } })
+    fireEvent.change(confirmPassword, { target: { value: 'different123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Update password' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('The passwords do not match.')
+    expect(supabaseMocks.updateUser).not.toHaveBeenCalled()
+
+    fireEvent.change(confirmPassword, { target: { value: 'newpassword123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Update password' }))
+    await waitFor(() => expect(supabaseMocks.updateUser).toHaveBeenCalledWith({ password: 'newpassword123' }))
   })
 })

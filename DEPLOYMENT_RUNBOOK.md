@@ -49,10 +49,10 @@ Use a dedicated `requirements.txt` and pin tested versions after Phase 0.
 ## 3. Supabase setup
 
 1. Create the project in the nearest practical region to the intended Vercel Functions region.
-2. Apply `supabase/migrations/0001_initial_schema.sql` in the SQL Editor or with `psql` (single ready-to-import file).
+2. Apply `supabase/migrations/0001_initial_schema.sql`, `0002_harden_browser_grants.sql`, and `0003_optimize_rls_and_fk_indexes.sql` in order in the SQL Editor or with `psql` (already applied to the linked project via Supabase MCP).
 3. Configure private authentication: enable Google OAuth in Supabase with a Google Cloud Web Client, set the authorized redirect URI to `https://<project-ref>.supabase.co/auth/v1/callback`, and add the app origins to Supabase Redirect URLs. See `SUPABASE_SETUP.md`.
 4. Sign in once with the owner Google account, then disable new user signups or restrict them with an Auth Hook.
-5. Run RLS tests (`supabase/tests/rls_test.sql`).
+5. Run RLS tests (`supabase/tests/rls_test.sql`, 20 assertions; passed against the linked project on 2026-12-27).
 6. Create a non-production test user and confirm that a second identity cannot access the first user's data.
 7. Configure production backups/export according to the selected Supabase plan and the user's risk tolerance.
 
